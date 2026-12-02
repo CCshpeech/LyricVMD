@@ -1,0 +1,29 @@
+{
+  "name": "SEES 2.55",
+  "channels": {
+    "a": {"morph": "あ", "scale": 0.85, "simplified_max": 0.74},
+    "i": {"morph": "い", "scale": 1, "simplified_max": 0.26},
+    "u": {"morph": "う", "scale": 1, "simplified_max": 0.23},
+    "e": {"morph": "え", "scale": 1, "simplified_max": 0.38},
+    "o": {"morph": "お", "scale": 1, "simplified_max": 0.38}
+  },
+  "nasal_channel": null,
+  "nasal_end_amplitude": 0.52,
+  "amplitude": 0.80,
+  "strength_presets": {"80": 0.80, "100": 1.00, "120": 1.20},
+  "attack_ms": 35,
+  "release_ms": 55,
+  "simplified": {
+    "opening_p50": 0.49, "opening_p90": 0.655, "opening_ceiling": 0.74,
+    "opening_knee": 0.08, "color_strength": 0.35, "color_blend_ms": 70,
+    "opening_deadband": 0.12, "stabilized_key_tolerance": 0.015,
+    "closure_valley_depth": 0.12, "closure_soft_depth": 0.055,
+    "envelope_key_tolerance": 0.006
+  },
+  "max_shapes": 2,
+  "minimum_dominant_share": 0.8,
+  "minimum_component": 0.025,
+  "energy_gate": 0.05,
+  "lead_frames": 0,
+  "key_tolerance": 0.018
+}

@@ -1,0 +1,28 @@
+{
+  "language":"kor",
+  "backends":["mms"],
+  "alignment_thresholds":{"mms":0.28},
+  "mms_preserve_written_spelling":true,
+  "simplified": {
+    "confidence_ramp":[0.28,0.65],
+    "finals":{"ㅏ":"a","ㅐ":"e","ㅑ":"a","ㅒ":"e","ㅓ":"o","ㅔ":"e","ㅕ":"o","ㅖ":"e",
+              "ㅗ":"o","ㅘ":"a","ㅙ":"e","ㅚ":"e","ㅛ":"o","ㅜ":"u","ㅝ":"o","ㅞ":"e",
+              "ㅟ":"i","ㅠ":"u","ㅡ":"u","ㅢ":"i","ㅣ":"i"}
+  },
+  "acoustic":{
+    "closure_phones":["ㅁ","ㅂ","ㅍ","ㅃ"],
+    "silence_phones":["SP","AP"],
+    "spectral_families":{"a":"a","i":"i","u":"u","eh":"e","o":"o"}
+  },
+  "terminal_close":["ㅁ","ㅂ","ㅍ"],
+  "terminal_nasal":["ㄴ","ㅇ"],
+  "finals":{
+    "ㅏ":{"hold":"a"},"ㅐ":{"hold":"eh"},"ㅑ":{"entry":"i","hold":"a"},"ㅒ":{"entry":"i","hold":"eh"},
+    "ㅓ":{"hold":"eo"},"ㅔ":{"hold":"eh"},"ㅕ":{"entry":"i","hold":"eo"},"ㅖ":{"entry":"i","hold":"eh"},
+    "ㅗ":{"hold":"o"},"ㅘ":{"entry":"u","hold":"a"},"ㅙ":{"entry":"u","hold":"eh"},"ㅚ":{"entry":"u","hold":"eh"},
+    "ㅛ":{"entry":"i","hold":"o"},"ㅜ":{"hold":"u"},"ㅝ":{"entry":"u","hold":"eo"},"ㅞ":{"entry":"u","hold":"eh"},
+    "ㅟ":{"entry":"u","hold":"i"},"ㅠ":{"entry":"i","hold":"u"},"ㅡ":{"hold":"eu"},
+    "ㅢ":{"entry":"eu","hold":"i"},"ㅣ":{"hold":"i"}
+  },
+  "poses":{"eo":{"o":0.66,"a":0.23},"eu":{"u":0.51,"i":0.24}}
+}

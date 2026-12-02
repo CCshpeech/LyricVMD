@@ -1,0 +1,29 @@
+{
+  "language":"eng",
+  "backends":["sofa-eng","mms"],
+  "alignment_thresholds":{"sofa-eng":0.15,"mms":0.065},
+  "mms_preserve_written_spelling":true,
+  "simplified": {
+    "confidence_ramp":[0.065,0.26],
+    "finals":{"AA":"a","AE":"a","AH":"a","AO":"o","AW":"a","AY":"a","EH":"e","ER":"a",
+              "EY":"e","IH":"i","IY":"i","OW":"o","OY":"o","UH":"u","UW":"u","AX":"a"},
+    "glides":{"AW":"u","AY":"i","EY":"i","OW":"u","OY":"i"}
+  },
+  "weak_final_alias": {"AH":"AX"},
+  "initial_shapes":{"F":"labiodental","V":"labiodental","W":"rounded","R":"rounded"},
+  "acoustic":{
+    "closure_phones":["B","M","P"],
+    "silence_phones":["SP","AP","pau"],
+    "spectral_families":{"a":"a","i":"i","u":"u","eh":"e","o":"o"}
+  },
+  "stress_gain":{"0":0.76,"1":1.0,"2":0.90},
+  "finals":{
+    "AA":{"hold":"a"},"AE":{"hold":"a"},"AH":{"hold":"a"},"AO":{"hold":"o"},
+    "AW":{"hold":"a","exit":["u"]},"AY":{"hold":"a","exit":["i"]},
+    "EH":{"hold":"eh"},"ER":{"hold":"er"},"EY":{"hold":"eh","exit":["i"]},
+    "IH":{"hold":"i"},"IY":{"hold":"i"},"OW":{"hold":"o","exit":["u"]},
+    "OY":{"hold":"o","exit":["i"]},"UH":{"hold":"u"},"UW":{"hold":"u"},
+    "AX":{"hold":"schwa","gain":0.65}
+  },
+  "poses":{"schwa":{"e":0.54,"o":0.17}}
+}

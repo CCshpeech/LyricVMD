@@ -1,0 +1,16 @@
+{
+  "language": "jpn",
+  "backends": ["sofa-jpn", "mms"],
+  "alignment_thresholds": {"sofa-jpn": 0.15, "mms": 0.28},
+  "simplified": {"confidence_ramp":[0.10,0.32],
+                 "finals":{"a":"a","i":"i","u":"u","e":"e","o":"o","N":"a","cl":"a"}},
+  "initial_shapes": {"w":"rounded", "r":"rounded", "ry":"rounded", "f":"labiodental", "fy":"labiodental"},
+  "acoustic": {
+    "closure_phones": ["p","py","b","by","m","my"],
+    "silence_phones": ["SP","AP","cl"],
+    "spectral_families": {"a":"a","i":"i","u":"u","eh":"e","o":"o"},
+    "phone_families": {"a":["a"],"i":["i"],"u":["u"],"e":["e"],"o":["o"]}
+  },
+  "finals": {"a":{"hold":"a"},"i":{"hold":"i"},"u":{"hold":"u"},"e":{"hold":"eh"},"o":{"hold":"o"},
+             "N":{"hold":"closed"},"cl":{"hold":"closed"}}
+}

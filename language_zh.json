@@ -1,0 +1,93 @@
+{
+  "language": "cmn",
+  "backends": ["sofa-cmn", "mms"],
+  "alignment_thresholds": {"sofa-cmn": 0.35, "mms": 0.28},
+  "legacy_mms_review": true,
+  "simplified": {
+    "confidence_ramp": [0.055, 0.25],
+    "finals": {
+      "a":"a", "o":"o", "e":"a", "eh":"e", "i":"i", "u":"u", "v":"u",
+      "er":"a", "apical":"a", "ai":"a", "ei":"e", "ao":"a", "ou":"o",
+      "ia":"a", "ie":"e", "ua":"a", "uo":"o", "iai":"a", "iao":"a", "iou":"o",
+      "uai":"a", "uei":"e", "ve":"e", "an":"a", "ang":"a", "en":"a", "eng":"a",
+      "in":"i", "ing":"i", "ian":"e", "iang":"a", "iong":"o", "ong":"o",
+      "uan":"a", "uang":"a", "uen":"a", "ueng":"a", "van":"e", "vn":"u",
+      "syllabic_m":"a", "syllabic_n":"a"
+    },
+    "glides": {"ai":"i", "ei":"i", "ao":"o", "ou":"u", "iai":"i", "iao":"o",
+               "iou":"u", "uai":"i", "uei":"i"}
+  },
+  "pronunciation": {
+    "strip_pattern": "[1-5]$",
+    "replace": {"u:": "v", "ü": "v"},
+    "initials": ["zh", "ch", "sh", "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "r", "z", "c", "s"],
+    "direct": {
+      "yi": "i", "ya": "ia", "yo": "o", "ye": "ie", "yai": "iai", "yao": "iao",
+      "you": "iou", "yan": "ian", "yin": "in", "yang": "iang", "ying": "ing",
+      "yong": "iong", "yu": "v", "yue": "ve", "yuan": "van", "yun": "vn",
+      "wu": "u", "wa": "ua", "wo": "uo", "wai": "uai", "wei": "uei", "wan": "uan",
+      "wen": "uen", "wang": "uang", "weng": "ueng", "m": "syllabic_m",
+      "n": "syllabic_n", "ng": "syllabic_n"
+    },
+    "conditionals": [
+      {"initials": ["j", "q", "x"], "replace_final_prefix": ["u", "v"]},
+      {"initials": ["zh", "ch", "sh", "r", "z", "c", "s"], "final": "i", "replace_final": "apical"}
+    ],
+    "final_aliases": {"iu": "iou", "ui": "uei", "un": "uen", "ue": "ve", "ê": "eh"}
+  },
+  "initial_shapes": {
+    "b": "closed", "p": "closed", "m": "closed", "f": "labiodental",
+    "zh": "rounded", "ch": "rounded", "sh": "rounded", "r": "rounded",
+    "j": "flat", "q": "flat", "x": "flat", "z": "flat", "c": "flat", "s": "flat"
+  },
+  "acoustic": {
+    "closure_phones": ["b", "p", "m"],
+    "silence_phones": ["SP", "pau", "AP"],
+    "spectral_families": {"a": "a", "i": "i", "u": "u", "e": "e", "eh": "e", "o": "o"},
+    "phone_families": {
+      "a": ["a", "ai", "an", "ang", "ao", "ia", "iang", "iao", "ua", "uai", "uan", "uang"],
+      "i": ["i", "in", "ing"],
+      "u": ["u"],
+      "e": ["e", "E", "En", "ei", "en", "eng", "er", "ian", "ie", "ui", "un", "van", "ve"],
+      "o": ["o", "ong", "ou", "iong", "iu", "uo"]
+    }
+  },
+  "poses": {
+    "a": {"a": 1}, "i": {"i": 1}, "u": {"u": 1}, "o": {"o": 1},
+    "e": {"e": 0.78, "o": 0.14}, "eh": {"e": 1},
+    "v": {"u": 0.62, "i": 0.32}, "er": {"e": 0.55, "o": 0.26},
+    "apical": {"i": 0.28, "e": 0.11}, "closed": {}, "nasal": {"n": 0.52},
+    "labiodental": {"i": 0.12}, "rounded": {"u": 0.25, "o": 0.12},
+    "flat": {"i": 0.33, "e": 0.07}
+  },
+  "finals": {
+    "a": {"hold": "a"}, "o": {"hold": "o"}, "e": {"hold": "e"},
+    "eh": {"hold": "eh"}, "i": {"hold": "i"}, "u": {"hold": "u"}, "v": {"hold": "v"},
+    "er": {"hold": "er"}, "apical": {"hold": "apical"},
+    "ai": {"hold": "a", "exit": ["i"]}, "ei": {"hold": "eh", "exit": ["i"]},
+    "ao": {"hold": "a", "exit": ["o"]}, "ou": {"hold": "o", "exit": ["u"]},
+    "ia": {"entry": "i", "hold": "a"}, "ie": {"entry": "i", "hold": "eh"},
+    "ua": {"entry": "u", "hold": "a"}, "uo": {"entry": "u", "hold": "o"},
+    "iai": {"entry": "i", "hold": "a", "exit": ["i"]},
+    "iao": {"entry": "i", "hold": "a", "exit": ["o"]},
+    "iou": {"entry": "i", "hold": "o", "exit": ["u"]},
+    "uai": {"entry": "u", "hold": "a", "exit": ["i"]},
+    "uei": {"entry": "u", "hold": "eh", "exit": ["i"]},
+    "ve": {"entry": "v", "hold": "eh"},
+    "an": {"hold": "a", "nasal": true}, "ang": {"hold": "a", "nasal": true},
+    "en": {"hold": "e", "nasal": true}, "eng": {"hold": "e", "nasal": true},
+    "in": {"hold": "i", "nasal": true}, "ing": {"hold": "i", "nasal": true},
+    "ian": {"entry": "i", "hold": "eh", "nasal": true},
+    "iang": {"entry": "i", "hold": "a", "nasal": true},
+    "iong": {"entry": "i", "hold": "o", "nasal": true},
+    "ong": {"hold": "o", "nasal": true},
+    "uan": {"entry": "u", "hold": "a", "nasal": true},
+    "uang": {"entry": "u", "hold": "a", "nasal": true},
+    "uen": {"entry": "u", "hold": "e", "nasal": true},
+    "ueng": {"entry": "u", "hold": "e", "nasal": true},
+    "van": {"entry": "v", "hold": "eh", "nasal": true},
+    "vn": {"hold": "v", "nasal": true},
+    "syllabic_m": {"hold": "apical", "nasal": true},
+    "syllabic_n": {"hold": "apical", "nasal": true}
+  }
+}

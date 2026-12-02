@@ -40,18 +40,29 @@
               </label>
               <label class="check"><input type="checkbox" id="stem"><span data-t="stem">直接使用已分离人声 WAV</span></label>
             </section>
-            <section class="card">
-              <div class="between"><h2 data-t="lyrics">歌词</h2>
+            <section class="card lyrics-card">
+              <h2 data-t="lyrics">歌词</h2>
+              <form id="lyric-search" class="lyric-search" aria-label="LRCLIB">
+                <input id="search-title" type="text" required maxlength="150" data-aria="songTitle" data-placeholder="songTitle" placeholder="歌名">
+                <input id="search-artist" type="text" maxlength="150" data-aria="searchArtist" data-placeholder="searchArtist" placeholder="歌手（可选）">
+                <button id="search-submit" type="submit" data-t="searchLyrics">搜索歌词</button>
+              </form>
+              <p id="search-status" class="lyric-search-status" role="status" hidden></p>
+              <div id="search-results" class="lyric-results" hidden></div>
+              <div class="toolbar lyric-tools">
                 <label class="button subtle file-button" id="lyrics-drop" tabindex="0">
                   <input type="file" id="lyrics-input" accept=".txt,.lrc,.yrc,.json"><span id="lyrics-name" data-t="lyricsFile">选择歌词</span>
                 </label>
+                <button id="draft" class="subtle" type="button" data-t="draft">从音频听写草稿</button>
               </div>
-              <textarea id="lyrics-text" rows="5" data-placeholder="lyricPlaceholder" placeholder="粘贴歌词，或拖入 TXT / LRC / YRC / JSON"></textarea>
+              <textarea id="lyrics-text" rows="6" data-aria="lyrics" aria-describedby="lyric-hint"
+                data-placeholder="lyricPlaceholder" placeholder="粘贴歌词，或拖入 TXT / LRC / YRC / JSON"></textarea>
+              <p id="lyric-hint" class="lyric-hint" data-t="lyricHint">纯文本即可，带 LRC 时间轴更准。支持 {{汉字|读音|语种}} 覆盖。</p>
               <div id="draft-review" class="notice" hidden>
-                <span data-t="reviewDraft">请校对 Whisper 草稿后确认。</span>
+                <span data-t="reviewDraft">AI 听写草稿，请核对错字后再生成。</span>
                 <label class="check"><input type="checkbox" id="draft-confirm"><span data-t="reviewed">已复核草稿</span></label>
               </div>
-              <button id="draft" class="text-button" data-t="draft">用本机 Whisper 起草歌词</button>
+              <label class="check"><input type="checkbox" id="energy-only"><span data-t="energyOnly">无歌词模式（按人声响度开合并应用稳口死区）</span></label>
             </section>
           </div>
           <div class="stack">

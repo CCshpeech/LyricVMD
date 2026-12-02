@@ -6,10 +6,13 @@ LyricVMD 1.0.0 · Windows x64 portable edition
    Mandarin and Japanese singing can use SOFA plus the corresponding checkpoint.
    English, Korean, and mixed lyrics use MMS_FA. Use a separated vocal WAV to
    skip Demucs, and use FFmpeg to convert non-WAV inputs.
-3. Drop WAV, MP3, FLAC, M4A or MP4 audio and TXT, LRC, YRC or JSON lyrics.
-   Review a Whisper draft before export. The VMD uses the original 30 fps
-   timeline. Drop a PMX to check whether it contains the five vowel morphs.
-4. In Preview & edit, click an event to seek, edit its time or vowel, then
+3. Drop WAV, MP3, FLAC, M4A or MP4 audio. Paste plain text or LRC, drop TXT,
+   LRC, YRC or JSON, or search LRCLIB by title and optional artist. LRC
+   timestamps help alignment. You can also transcribe locally with Whisper
+   and review the draft in the editor.
+4. Choose No lyrics to drive neutral mouth opening with the vocal envelope.
+   This mode works offline with a separated vocal WAV and needs no models.
+5. Export a 30 fps VMD. In Preview & edit, click an event to seek, edit its time or vowel, then
    re-export. Load the resulting morph VMD in MMD with the original audio.
 
 The portable app includes a CPU runtime. Auto can use a compatible CUDA-enabled

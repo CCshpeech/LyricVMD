@@ -238,12 +238,11 @@ def pipeline(task, config, media, stem, lyric, draft, settings, root):
     import soundfile as sf
     if sf.info(audio).duration < .05:
         raise ValueError("The audio is empty or too short")
-    python, device = runtime(task, config, settings["device"])
-    task.record(f"Device: {device}")
     if draft:
         whisper = models.available(root, config, "whisper")
         if not whisper:
             raise ValueError("Install or import a local Whisper model first")
+        task.record("Device: cpu")
         task.record("[prepare]")
         final = task.folder / "draft.json"
         # Whisper small runs independently from the optional PyTorch CUDA runtime.
@@ -252,6 +251,29 @@ def pipeline(task, config, media, stem, lyric, draft, settings, root):
                   "--language", settings["language"], "--whisper-language", PRIOR[settings["language"]]])
         return {"draft": load_json(final)}
 
+    no_lyrics = settings.get("no_lyrics", False)
+    demucs = None if stem else models.available(root, config, "demucs")
+    if not stem and not demucs:
+        raise ValueError("Install htdemucs or supply a separated vocal WAV")
+    python, device = runtime(task, config, "cpu" if no_lyrics and stem else settings["device"])
+    task.record(f"Device: {device}")
+    names = {"demucs": demucs}
+    if no_lyrics:
+        lyric_args = ["--no-lyrics"]
+    else:
+        lyric_args, alignment_models = alignment_options(root, config, settings, lyric)
+        names.update(alignment_models)
+    env = model_environment(task, names)
+    env["LYRICVMD_OFFLINE"] = "1"
+    if no_lyrics:
+        env["LYRICVMD_FAST_EXPORT"] = "1"
+    args = ["--vocals" if stem else "--audio", audio, "--language", settings["language"],
+            "--device", device, *lyric_args]
+    run_export(task, python, env, settings, args)
+    return publish(task, config, media, audio, settings)
+
+
+def alignment_options(root, config, settings, lyric):
     language = settings["language"]
     sofa = models.available(root, config, "sofa")
     checkpoint = models.available(root, config, f"sofa-{language}") if language in ("cmn", "jpn") else None
@@ -262,18 +284,10 @@ def pipeline(task, config, media, stem, lyric, draft, settings, root):
     mms = models.available(root, config, "mms")
     if not use_sofa and not mms:
         raise ValueError("Install MMS_FA or the corresponding SOFA model first")
-    if not stem and not models.available(root, config, "demucs"):
-        raise ValueError("Install htdemucs or supply a separated vocal WAV")
-    names = {"demucs": None if stem else models.available(root, config, "demucs"),
-             "mms": mms, "cmudict": models.available(root, config, "cmudict")}
-    env = model_environment(task, names)
-    env["LYRICVMD_OFFLINE"] = "1"
-    args = ["--vocals" if stem else "--audio", audio, "--lyrics", lyric, "--language", language,
-            "--backend", f"sofa-{language}" if use_sofa else "mms", "--device", device]
+    args = ["--lyrics", lyric, "--backend", f"sofa-{language}" if use_sofa else "mms"]
     if use_sofa:
         args += ["--sofa-source", sofa, "--checkpoint", checkpoint]
-    run_export(task, python, env, settings, args)
-    return publish(task, config, media, audio, settings)
+    return args, {"mms": mms, "cmudict": models.available(root, config, "cmudict")}
 
 
 def run_export(task, python, env, settings, arguments):
@@ -390,5 +404,6 @@ def preview(task):
     return {"fps": doc["fps"], "duration": info.duration, "peaks": peaks, "events": events, "unresolved": unresolved,
             "weights": weights.round(5).tolist(), "opening": weights.sum(axis=1).round(5).tolist(),
             "qa": {"keys": sum(map(len, tracks.values())), "hold": hold, "energy": best,
+                   "lead_frames": report["lead_frames"],
                    "false_open": len(report["no_vocal_open_frames"]), "review": review_count,
                    "readback": report["vmd_readback_ok"]}}

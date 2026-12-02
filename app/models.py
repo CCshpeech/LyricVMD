@@ -13,7 +13,7 @@ import zipfile
 
 CATALOG = json.loads(Path(__file__).with_name("model_catalog.json").read_text(encoding="utf-8"))
 SOFA_MARKERS = ("modules/task/forced_alignment.py", "dictionary/opencpop-extension.txt")
-WHISPER_MARKERS = tuple(item["filename"] for item in CATALOG["whisper"]["downloads"])
+WHISPER_MARKERS = ("config.json", "model.bin", "tokenizer.json")
 GITHUB_PROXY = "https://ghfast.top/"
 LIMIT = 2 * 1024**3
 
@@ -24,7 +24,8 @@ def locate(key, path):
     if key == "sofa":
         return path if all((path / marker).is_file() for marker in SOFA_MARKERS) else None
     if key == "whisper":
-        return path if all((path / marker).is_file() for marker in WHISPER_MARKERS) else None
+        has_vocabulary = any((path / ("vocabulary" + ext)).is_file() for ext in (".txt", ".json"))
+        return path if has_vocabulary and all((path / marker).is_file() for marker in WHISPER_MARKERS) else None
     name = CATALOG[key]["filename"]
     if path.is_dir():
         candidates = [path / name, path / "bin" / name, path / "corpora" / name,

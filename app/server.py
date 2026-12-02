@@ -15,7 +15,7 @@ import time
 from urllib.parse import parse_qs, quote, urlsplit
 import uuid
 
-from app import dialogs, jobs, models, pmx
+from app import dialogs, jobs, lrclib, models, pmx
 from lyrics_lipsync import load_json
 
 WEB = Path(__file__).with_name("web")
@@ -288,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.file(output, "application/octet-stream", attachment=output.name)
                 return
             if method == "GET":
-                self.json_response(self.get(path))
+                self.json_response(self.get(path, query))
             elif path == "/api/upload":
                 self.json_response(self.upload(query), 201)
             elif path == "/api/session":
@@ -298,18 +298,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(self.post(path, self.body()))
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
+        except lrclib.SearchError as exc:
+            extra = [("Retry-After", str(exc.retry_after))] if exc.retry_after else []
+            self.json_response({"error": str(exc), "code": exc.code, "retry_after": exc.retry_after},
+                               exc.status, extra)
         except FileNotFoundError as exc:
             self.json_response({"error": str(exc) or "Not found"}, 404)
         except (ValueError, TypeError, KeyError, OSError, SubprocessError) as exc:
             self.json_response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
-    def get(self, path):
+    def get(self, path, query):
         if path == "/api/health":
             return {"status": "ok", "version": "1.0.0", "stages": jobs.STAGES}
         if path == "/api/config":
             return self.server.config
         if path == "/api/models":
             return models.status(self.server.root, self.server.config)
+        if path == "/api/lyrics/search":
+            fields = parse_qs(query)
+            title = fields.get("title", [""])[0]
+            artist = fields.get("artist", [""])[0]
+            return {"results": lrclib.search(title, artist)}
         if path.startswith("/api/i18n/") and (locale := path.rsplit("/", 1)[-1]) in LOCALES:
             return load_json(WEB / f"{locale}.json")
         if match := re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/preview)?", path):
@@ -376,20 +385,24 @@ class Handler(BaseHTTPRequestHandler):
         media = server.get_upload(data.get("audio"), {".wav"} if stem else jobs.AUDIO)
         config = server.config
         draft = data.get("draft") is True
+        no_lyrics = data.get("no_lyrics") is True and not draft
         lyric = None
-        if not draft:
+        if no_lyrics:
+            settings.update(no_lyrics=True, preset="simplified", color_strength=0, diphthongs=False)
+        elif not draft:
             if data.get("lyric_file"):
                 lyric = server.get_upload(data["lyric_file"], jobs.LYRICS)
             else:
                 text = data.get("lyrics", "").strip()
                 if not text:
-                    raise ValueError("Enter lyrics or make a Whisper draft first")
+                    raise ValueError("Enter lyrics, make a Whisper draft, or use energy-only mode")
                 ext = ".json" if text.startswith("{") else ".txt"
                 folder = Path(config["work_dir"]) / "_uploads"
                 folder.mkdir(parents=True, exist_ok=True)
                 lyric = folder / (uuid.uuid4().hex + ext)
                 lyric.write_text(text, encoding="utf-8")
-        return server.begin("draft" if draft else "generate",
+        kind = "draft" if draft else "energy" if no_lyrics else "generate"
+        return server.begin(kind,
                             lambda task: jobs.pipeline(task, config, media, stem, lyric, draft, settings, server.root))
 
     def download(self, task, key, mirror):

@@ -147,6 +147,12 @@ can download verified upstream assets or use files already on the PC. See the
 three READMEs included with the distribution. The desktop server binds to
 `127.0.0.1` and uses a per-launch token. Audio and lyrics are processed locally.
 
+Paste plain text or LRC, drop TXT/LRC/YRC/JSON, search by title and optional artist,
+or make a local Whisper draft. Song search sends the title and optional artist to
+LRCLIB. Without lyrics, choose energy-only mode to export a neutral mouth curve
+with the same 30 fps timeline. Providing a separated vocal WAV makes this mode
+independent of model downloads. [LRCLIB API](https://lrclib.net/docs)
+
 Build using `packaging/build_portable.ps1 -BuildPython <python.exe>` on Windows x64
 with Python 3.11 and Visual Studio C++ redistributable files. Use `-SeedSitePackages`
 to build from a matching offline CPU environment. The build directory defaults to

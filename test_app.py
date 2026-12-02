@@ -6,6 +6,7 @@ Optionally set LYRICVMD_TEST_SESSION to exercise an already running portable EXE
 """
 
 import hashlib
+import io
 import json
 import math
 import os
@@ -15,6 +16,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -22,6 +24,71 @@ import wave
 
 from app.server import Studio
 from mouth import read_vmd
+
+
+def create_audio(path):
+    rate = 16000
+    with wave.open(str(path), "wb") as output:
+        output.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        samples = bytearray()
+        for index in range(rate * 3):
+            ts = index / rate
+            level = (.46 if .33 < ts < 1.10 else .32 if 1.39 < ts < 2.33 else 0)
+            tone = level * (math.sin(ts*440*math.pi) + .21 * math.sin(ts*1320*math.pi))
+            samples.extend(struct.pack("<h", int(tone * 32767)))
+        output.writeframes(samples)
+
+
+class LyricsSearchTests(unittest.TestCase):
+    def test_authenticated_search_and_upstream_failures_without_network(self):
+        title, artist = "试唱 + 歌", "テスト & Artist"
+        synced = "[00:05.00]はじめ\n[00:07.00]試唱"
+        fixture = [
+            {"trackName": title, "artistName": artist, "duration": 138, "syncedLyrics": synced,
+             "plainLyrics": "unused"},
+            {"name": "Alternate", "artistName": None, "duration": "invalid", "syncedLyrics": "  ",
+             "plainLyrics": "optional text"},
+            {"trackName": "Instrumental", "instrumental": True, "plainLyrics": "irrelevant field"},
+            {"trackName": "Missing lyrics"},
+            None,
+        ]
+        mock_error = urllib.error.HTTPError("https://lrclib.net/api/search", 429, "Busy", {"Retry-After": "17"}, None)
+        responses = [io.BytesIO(json.dumps(fixture).encode()), urllib.error.URLError("offline"), mock_error,
+                     io.BytesIO(b'{"unexpected": true}')]
+        with tempfile.TemporaryDirectory(prefix="lrclib-test-", dir=os.environ["MMD_WORK_ROOT"]) as temp, \
+                patch.dict(os.environ), patch("app.lrclib.urlopen", side_effect=responses) as upstream, Studio(Path(temp)) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = server.origin + "/api/lyrics/search?" + urllib.parse.urlencode({"title": title, "artist": artist})
+                request = urllib.request.Request(url, headers={"X-LyricVMD-Token": server.token})
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(url, timeout=10)
+                self.assertEqual(error.exception.code, 401)
+                upstream.assert_not_called()
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    rows = json.load(response)["results"]
+                self.assertEqual(rows, [
+                    {"title": title, "artist": artist, "duration": 138, "synced": True, "lyrics": synced},
+                    {"title": "Alternate", "artist": "", "duration": None, "synced": False, "lyrics": "optional text"},
+                ])
+                sent, = upstream.call_args.args
+                query = urllib.parse.urlsplit(sent.full_url)
+                self.assertEqual((query.netloc, query.path), ("lrclib.net", "/api/search"))
+                self.assertEqual(urllib.parse.parse_qs(query.query), {"track_name": [title], "artist_name": [artist]})
+                self.assertGreater(upstream.call_args.kwargs["timeout"], 0)
+                self.assertIn("LyricVMD", sent.get_header("User-agent"))
+                for status, code in [(503, "lyricsOffline"), (429, "lyricsRetry"), (502, "lyricsUnavailable")]:
+                    with self.assertRaises(urllib.error.HTTPError) as error:
+                        urllib.request.urlopen(request, timeout=10)
+                    with error.exception as response:
+                        self.assertEqual(response.code, status)
+                        self.assertEqual(json.load(response)["code"], code)
+                        if status == 429:
+                            self.assertEqual(response.headers["Retry-After"], "17")
+            finally:
+                server.shutdown()
+                thread.join()
 
 
 class StudioTests(unittest.TestCase):
@@ -127,16 +194,7 @@ class StudioTests(unittest.TestCase):
 
     def test_generate_edit_and_readback(self):
         audio = self.root / "中文 日本語 试听.wav"
-        rate = 16000
-        with wave.open(str(audio), "wb") as output:
-            output.setparams((1, 2, rate, 0, "NONE", "not compressed"))
-            samples = bytearray()
-            for index in range(rate * 3):
-                ts = index / rate
-                level = (.46 if .33 < ts < 1.10 else .32 if 1.39 < ts < 2.33 else 0)
-                tone = level * (math.sin(ts*440*math.pi) + .21 * math.sin(ts*1320*math.pi))
-                samples.extend(struct.pack("<h", int(tone * 32767)))
-            output.writeframes(samples)
+        create_audio(audio)
         lyric = self.root / "字幕 歌詞 测试.json"
         document = {"lines": [{"text": "啊呀", "start_sec": 0.20, "end_sec": 2.75, "segments": [
             {"text":"啊", "start_sec":.30, "end_sec":1.12},
@@ -175,6 +233,31 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(edited["color_family"], category)
         self.assertAlmostEqual(edited["start_sec"], update["start_sec"])
         print(f"App VMD: {preview['qa']['keys']} keys, edited in {elapsed:.2f}s, {output.name}", flush=True)
+
+    def test_energy_only_opens_neutrally_with_silent_gaps(self):
+        audio = self.root / "无歌词 歌詞なし.wav"
+        create_audio(audio)
+        generated = self.poll(self.call("/api/jobs", {
+            "audio": self.send_file(audio), "stem": True, "no_lyrics": True,
+            "language": "eng", "backend": "sofa", "preset": "detailed", "opening_deadband": .12,
+        }))
+        self.assertEqual(generated["kind"], "energy")
+        self.assertEqual(generated["result"]["settings"]["preset"], "simplified")
+        for stage in ("prepare", "align", "evidence"):
+            self.assertNotIn(f"[{stage}]", generated["log"])
+        view = self.call(f"/api/jobs/{generated['id']}/preview")
+        self.assertEqual((view["fps"], view["duration"]), (30, 3))
+        self.assertEqual(view["qa"]["lead_frames"], 0)
+        self.assertEqual(view["qa"]["energy"]["lag_frames"], 0)
+        self.assertEqual(view["qa"]["false_open"], 0)
+        self.assertTrue(view["qa"]["readback"])
+        self.assertEqual(view["events"], [])
+        self.assertTrue(all(v == 0 for v in view["opening"][35:40]))
+        self.assertGreater(min(view["opening"][18:25]), .1)
+        self.assertGreater(min(view["opening"][50:62]), .1)
+        tracks = read_vmd(Path(generated["result"]["output"]))
+        self.assertTrue(any(weight > 0 for _, weight in tracks["あ"]))
+        self.assertTrue(all(weight == 0 for mouth in "いうえお" for _, weight in tracks[mouth]))
 
 
 if __name__ == "__main__":

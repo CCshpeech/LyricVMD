@@ -1,6 +1,7 @@
 """Run and resume the file-based lyric alignment pipeline."""
 
 import argparse
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -22,6 +23,21 @@ def execute(stage, *arguments):
         return
     command = [sys.executable, "-B", "-X", "utf8", str(ENTRY), *arguments]
     subprocess.run(command, check=True)
+
+
+def empty_events(vocals, output, fps, last, language):
+    import soundfile as sf
+    from event_timeline import digest
+
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("Expected a positive animation FPS")
+    last = round(sf.info(vocals).duration * fps) - 1 if last is None else last
+    if last < 0:
+        raise ValueError("Audio is too short for the selected frame rate")
+    print("[events]\nEnergy-only mode: lyric preparation, alignment and phone evidence skipped.", flush=True)
+    write_json(output, {"schema_version": 1, "language": language, "fps": fps, "last_frame": last,
+                        "audio_sha256": digest(vocals), "audio_offset_frames": 0,
+                        "events": [], "qa": {"mode": "energy-only"}})
 
 
 def run(args):
@@ -63,23 +79,25 @@ def run(args):
         if not (args.checkpoint and args.sofa_source):
             raise ValueError("Pass both --checkpoint and --sofa-source")
         sofa = ["--sofa-source",args.sofa_source,"--checkpoint",args.checkpoint]
-    if index <= STAGES.index("prepare") and not args.pronunciations:
+    if not args.no_lyrics and index <= STAGES.index("prepare") and not args.pronunciations:
         if not args.lyrics:
             raise ValueError("Supply --lyrics or an existing --pronunciations table")
         execute("prepare","--lyrics",args.lyrics,"--language",args.language,"--output",prepared)
-    if index <= STAGES.index("align"):
+    if not args.no_lyrics and index <= STAGES.index("align"):
         bounds = [] if args.last_frame is None else ["--last-frame",args.last_frame]
         limit = [] if args.min_confidence is None else ["--min-confidence",args.min_confidence]
         execute("align","--audio",vocals,"--lyrics",prepared,"--output",alignment,
                 "--fps",args.fps,"--device",args.device,"--threads",args.threads,
                 "--backend",args.backend,*sofa,*bounds,*limit)
-    if index <= STAGES.index("evidence") and sofa and args.backend != "mms":
+    if not args.no_lyrics and index <= STAGES.index("evidence") and sofa and args.backend != "mms":
         primary = load_json(alignment).get("language", args.language)
         execute("evidence","--audio",vocals,"--output",evidence,"--language",primary,
                 "--device",args.device,"--threads",args.threads,*sofa)
-    elif index <= STAGES.index("evidence") and os.environ.get("LYRICVMD_OFFLINE"):
+    elif not args.no_lyrics and index <= STAGES.index("evidence") and os.environ.get("LYRICVMD_OFFLINE"):
         print("[evidence]\nSOFA phone evidence is unavailable for this backend.", flush=True)
-    if index <= STAGES.index("events") and not args.events:
+    if args.no_lyrics and index <= STAGES.index("events"):
+        empty_events(vocals, events, args.fps, args.last_frame, args.language)
+    elif index <= STAGES.index("events") and not args.events:
         extra = ["--evidence",evidence] if evidence.is_file() else []
         manual = args.keep_manual
         if manual is None and args.previous_job:
@@ -100,8 +118,12 @@ def run(args):
         deadband = [] if args.opening_deadband is None else ["--opening-deadband",args.opening_deadband]
         glides = [] if args.diphthongs is None else ["--diphthongs" if args.diphthongs else "--no-diphthongs"]
         strength = [] if args.strength is None else ["--strength", args.strength]
+        preset = args.preset
+        if args.no_lyrics:
+            preset = "simplified"
+            lead, color, glides = ["--lead", 0], ["--color-strength", 0], ["--no-diphthongs"]
         execute("curves","--audio",vocals,"--events",events,"--model",args.model,
-                "--output",curves,"--preset",args.preset,*bounds,*lead,*color,*deadband,*glides,*strength)
+                "--output",curves,"--preset",preset,*bounds,*lead,*color,*deadband,*glides,*strength)
     if index <= STAGES.index("keys"):
         tolerance = [] if args.tolerance is None else ["--tolerance",args.tolerance]
         execute("keys","--curves",curves,"--output",keys,*tolerance)
@@ -136,6 +158,7 @@ def configure_run(subs):
     p.add_argument("--work-dir", type=Path, required=True)
     p.add_argument("--previous-job", type=Path)
     p.add_argument("--resume-from", choices=STAGES, default="separate")
+    p.add_argument("--no-lyrics", action="store_true", help="Export a neutral mouth from vocal energy alone")
     for name in ("audio","vocals","lyrics","pronunciations","events","keep-manual","checkpoint","sofa-source"):
         p.add_argument(f"--{name}", type=Path)
     p.add_argument("--model", type=Path, default=ENTRY.with_name("model_sees.json"))

@@ -23,6 +23,12 @@ let preview;
 let importing;
 let online = false;
 let uploadCount = 0;
+let alignedPreset;
+let searching = false;
+let searchResults = [];
+let searchStatus = "";
+let searchError = false;
+let searchRetryAt = 0;
 const edits = new Map();
 const modelJobs = new Map();
 const t = key => words[key] || key;
@@ -43,7 +49,11 @@ async function api(path, data, options = {}) {
     body: data !== undefined ? JSON.stringify(data) : options.body
   });
   const value = await response.json();
-  if (!response.ok) throw new Error(value.error || response.statusText);
+  if (!response.ok) {
+    throw Object.assign(new Error(value.error || response.statusText), {
+      code: value.code, retryAfter: value.retry_after
+    });
+  }
   return value;
 }
 
@@ -75,6 +85,7 @@ async function language(locale, store = false) {
   document.querySelectorAll("[data-aria]").forEach(node => { node.setAttribute("aria-label", t(node.dataset.aria)); });
   sessionStatus(online);
   renderProgress(lastJob);
+  renderSearch();
   renderModels();
   renderPmx();
   if (preview) { renderEvents(); renderMetrics(); plot(); }
@@ -159,10 +170,106 @@ async function receiveAudio(file) {
 
 async function receiveLyrics(file) {
   if (!/\.(txt|lrc|yrc|json)$/i.test(file.name)) throw new Error(t("fileType"));
-  lyricFile = await upload(file);
-  $("lyrics-text").value = await file.text();
-  caption("lyrics-name", lyricFile.name);
-  $("draft-review").hidden = true;
+  const fileInfo = await upload(file);
+  setLyrics(await file.text(), fileInfo);
+}
+
+function setLyrics(text, file = null, draft = false) {
+  $("lyrics-text").value = text;
+  lyricFile = file;
+  caption("lyrics-name", file?.name || "");
+  $("draft-review").hidden = !draft;
+  $("draft-confirm").checked = false;
+  $("energy-only").checked = false;
+  updateLyricsMode();
+}
+
+function searchDuration(seconds) {
+  if (seconds === null) return "";
+  const value = Math.round(seconds);
+  return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+}
+
+function renderSearch() {
+  $("search-submit").disabled = searching || Date.now() < searchRetryAt;
+  const status = $("search-status");
+  status.textContent = searchStatus ? t(searchStatus) : "";
+  status.hidden = !searchStatus;
+  status.classList.toggle("error", searchError);
+  const list = $("search-results");
+  list.hidden = !searchResults.length;
+  list.replaceChildren(...searchResults.map(result => {
+    const choice = element("button", undefined, "lyric-result");
+    choice.type = "button";
+    const metadata = [result.artist || t("unknownArtist"), searchDuration(result.duration)].filter(Boolean).join(" · ");
+    choice.append(element("strong", result.title),
+      element("small", t(result.synced ? "syncedLyrics" : "plainLyrics"), result.synced ? "synced" : ""),
+      element("small", metadata));
+    choice.addEventListener("click", () => {
+      setLyrics(result.lyrics);
+      searchResults = [];
+      searchStatus = "lyricsInserted";
+      renderSearch();
+      $("lyrics-text").focus();
+    });
+    return choice;
+  }));
+}
+
+async function searchLyrics(event) {
+  event.preventDefault();
+  if (searching || Date.now() < searchRetryAt) return;
+  const query = new URLSearchParams({ title: $("search-title").value.trim(), artist: $("search-artist").value.trim() });
+  if (!query.get("title")) {
+    searchStatus = "lyricsQuery";
+    searchError = true;
+    renderSearch();
+    return;
+  }
+  searching = true;
+  searchError = false;
+  searchStatus = "searchingLyrics";
+  searchResults = [];
+  renderSearch();
+  try {
+    const value = await api("/api/lyrics/search?" + query);
+    searchResults = value.results;
+    searchStatus = searchResults.length ? "" : "lyricsNotFound";
+  } catch (error) {
+    searchStatus = error.code || "lyricsOffline";
+    searchError = true;
+    if (error.retryAfter > 0) {
+      searchRetryAt = Date.now() + error.retryAfter * 1000;
+      setTimeout(renderSearch, Math.min(error.retryAfter * 1000 + 50, 2147483647));
+    }
+  } finally {
+    searching = false;
+    renderSearch();
+  }
+}
+
+function draftText(lines) {
+  return lines.map(row => {
+    const ms = Math.max(0, Math.round(row.start_sec * 1000));
+    const minutes = String(Math.floor(ms / 60000)).padStart(2, "0");
+    const seconds = String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+    return "[" + minutes + ":" + seconds + "." + String(ms % 1000).padStart(3, "0") + "] " + row.text.trim();
+  }).join("\n");
+}
+
+function updateLyricsMode() {
+  const energy = $("energy-only").checked;
+  const preset = $("preset");
+  if (energy && alignedPreset === undefined) {
+    alignedPreset = preset.value;
+    preset.value = "simplified";
+  } else if (!energy && alignedPreset !== undefined) {
+    preset.value = alignedPreset;
+    alignedPreset = undefined;
+  }
+  for (const key of ["backend", "preset", "diphthongs"]) $(key).disabled = energy;
+  $("color").disabled = energy || preset.value === "detailed";
+  $("deadband").disabled = preset.value === "detailed";
 }
 
 function renderPmx() {
@@ -199,6 +306,11 @@ function updateActions() {
 function renderProgress(job) {
   const current = job ? stages.indexOf(job.stage) : -1;
   $("stages").replaceChildren(...stages.map((stage, index) => {
+    if (job?.kind === "energy" && ["prepare", "align", "evidence"].includes(stage)) {
+      const label = element("li", t(stage), "skipped");
+      label.title = t("skipped");
+      return label;
+    }
     const completed = (job?.state === "done" && job.kind !== "draft") || index < current;
     return element("li", t(stage), completed ? "complete" : index === current ? "current" : "");
   }));
@@ -215,21 +327,28 @@ function renderProgress(job) {
 async function generate(draft = false) {
   if (!audioFile) throw new Error(t("chooseAudio"));
   if ($("stem").checked && !/\.wav$/i.test(audioFile.name)) throw new Error(t("chooseWav"));
-  let lyrics = $("lyrics-text").value;
-  if (!draft && !$("draft-review").hidden) {
-    if (!$("draft-confirm").checked) throw new Error(t("checkDraft"));
-    const reviewed = JSON.parse(lyrics);
-    reviewed.review_status = "reviewed";
-    lyrics = JSON.stringify(reviewed);
+  const lyrics = $("lyrics-text").value;
+  const energy = !draft && $("energy-only").checked;
+  if (draft) {
+    const installed = (await api("/api/models")).find(model => model.id === "whisper");
+    if (!installed?.ready) {
+      show("models");
+      note(t("draftMissing"));
+      return;
+    }
   }
+  if (!draft && !energy && !$("draft-review").hidden) {
+    if (!$("draft-confirm").checked) throw new Error(t("checkDraft"));
+  }
+  if (!draft && !energy && !lyricFile && !lyrics.trim()) throw new Error(t("needLyrics"));
   const data = {
-    audio: audioFile.id, lyric_file: lyricFile?.id, lyrics, draft, stem: $("stem").checked,
+    audio: audioFile.id, lyric_file: lyricFile?.id, lyrics, draft, no_lyrics: energy, stem: $("stem").checked,
     language: $("song-language").value, backend: $("backend").value, preset: $("preset").value,
     device: $("device").value, strength: $("strength").value,
     color_strength: Number($("color").value), opening_deadband: Number($("deadband").value),
     diphthongs: $("diphthongs").checked
   };
-  if ($("custom-range").checked) {
+  if (!draft && $("custom-range").checked) {
     if (!$("last-frame").reportValidity() || !$("first-frame").reportValidity() || !$("last-frame").value) {
       $("last-frame").focus();
       return;
@@ -252,11 +371,13 @@ async function follow(job) {
     }
     if (job.state === "failed") throw new Error(job.error);
     if (job.state === "done" && job.kind === "draft") {
-      $("lyrics-text").value = JSON.stringify(job.result.draft, null, 2);
-      $("draft-confirm").checked = false;
-      $("draft-review").hidden = false;
-      lyricFile = null;
-      caption("lyrics-name", "");
+      const text = draftText(job.result.draft.lines);
+      if (text) {
+        setLyrics(text, null, true);
+        $("lyrics-text").focus();
+      } else {
+        note(t("draftEmpty"));
+      }
     }
     if (job.state === "done" && job.kind !== "draft") await openPreview(job);
   } finally {
@@ -349,7 +470,7 @@ function renderEvents() {
   }
   if (!shown) {
     const row = element("tr");
-    const cell = element("td", t("noEvents"));
+    const cell = element("td", t(exportJob.kind === "energy" ? "energyNoEvents" : "noEvents"));
     cell.colSpan = 6;
     row.append(cell);
     fragment.append(row);
@@ -463,6 +584,7 @@ function renderModels() {
     link.rel = "noopener noreferrer";
     credit.append(link);
     card.append(title, credit);
+    if (model.id === "whisper") card.append(element("p", t("whisperOptional"), "muted"));
     if (model.path) card.append(element("code", model.path));
     const actions = element("div", undefined, "toolbar");
     if (job) {
@@ -525,13 +647,13 @@ fileControl("audio-input", "audio-drop", receiveAudio);
 fileControl("lyrics-input", "lyrics-drop", receiveLyrics);
 fileControl("pmx-input", "pmx-drop", receivePmx);
 handleDrop($("lyrics-text"), receiveLyrics);
+$("lyric-search").addEventListener("submit", searchLyrics);
 $("lyrics-text").addEventListener("input", () => { lyricFile = null; caption("lyrics-name", ""); });
 for (const key of ["color", "deadband"]) {
   $(key).addEventListener("input", () => { $(key + "-value").value = Number($(key).value).toFixed(2); });
 }
-$("preset").addEventListener("change", () => {
-  for (const key of ["color", "deadband"]) $(key).disabled = $("preset").value === "detailed";
-});
+$("preset").addEventListener("change", updateLyricsMode);
+$("energy-only").addEventListener("change", updateLyricsMode);
 $("custom-range").addEventListener("change", () => { $("range-fields").hidden = !$("custom-range").checked; });
 $("run").addEventListener("click", () => generate().catch(report));
 $("draft").addEventListener("click", () => generate(true).catch(report));

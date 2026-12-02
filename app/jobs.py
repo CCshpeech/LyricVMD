@@ -88,7 +88,7 @@ class Task:
     def probe(self, command):
         process = self.start_process(command)
         try:
-            output, _ = process.communicate(timeout=30)
+            output, _ = process.communicate(timeout=60)
             self.check()
             return process.returncode == 0 and output.splitlines()[-1:] == ["cuda"]
         except subprocess.TimeoutExpired:

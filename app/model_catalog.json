@@ -1,0 +1,116 @@
+{
+  "ffmpeg": {
+    "name": "FFmpeg",
+    "license": "GPL-3.0-or-later (Gyan Essentials)",
+    "reference": "https://www.gyan.dev/ffmpeg/builds/",
+    "filename": "ffmpeg.exe",
+    "downloads": [
+      {
+        "url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+        "checksum": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256",
+        "archive": "ffmpeg"
+      }
+    ]
+  },
+  "demucs": {
+    "name": "Demucs · htdemucs",
+    "license": "MIT (Demucs)",
+    "reference": "https://github.com/facebookresearch/demucs/tree/v4.0.1",
+    "filename": "955717e8-8726e21a.th",
+    "downloads": [
+      {
+        "url": "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th",
+        "sha256": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4"
+      }
+    ]
+  },
+  "sofa": {
+    "name": "SOFA v1.0.3",
+    "license": "MIT",
+    "reference": "https://github.com/qiuqiao/SOFA/tree/v1.0.3",
+    "downloads": [
+      {
+        "url": "https://github.com/qiuqiao/SOFA/archive/refs/tags/v1.0.3.zip",
+        "sha256": "76af8466530936dce706ede2167b9303679fca684eb0bb0d9143a1dac78b96e8",
+        "archive": "sofa"
+      }
+    ]
+  },
+  "sofa-cmn": {
+    "name": "SOFA · Mandarin Singing",
+    "license": "SOFA release terms (SOFA code MIT)",
+    "reference": "https://github.com/qiuqiao/SOFA/releases/tag/v1.0.1",
+    "filename": "v1.0.0_mandarin_singing.ckpt",
+    "downloads": [
+      {
+        "url": "https://github.com/qiuqiao/SOFA/releases/download/v1.0.1/pretrained_mandarin_singing.zip",
+        "sha256": "63a8c6191fe6bdf29ac40af2955ef96816b8391596d94a4340e0f58dcf47f26e",
+        "archive": "checkpoint"
+      }
+    ]
+  },
+  "sofa-jpn": {
+    "name": "SOFA · akm_ja_v001",
+    "license": "See ariikamusic’s release terms",
+    "reference": "https://github.com/ariikamusic/SOFA_Models/releases/tag/akm_ja_v001",
+    "filename": "model.ckpt",
+    "downloads": [
+      {
+        "url": "https://github.com/ariikamusic/SOFA_Models/releases/download/akm_ja_v001/akm_ja_v001.zip",
+        "sha256": "c1d7ad16b73e6f21b0df93819e65b0cacdcb3d349990f89f51d77738b3c6ef8f",
+        "archive": "checkpoint"
+      }
+    ]
+  },
+  "mms": {
+    "name": "TorchAudio · MMS_FA",
+    "license": "CC BY-NC 4.0 (weights)",
+    "reference": "https://docs.pytorch.org/audio/2.5.0/generated/torchaudio.pipelines.MMS_FA.html",
+    "filename": "model.pt",
+    "downloads": [
+      {
+        "url": "https://dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt",
+        "sha256": "20ef12963ab4924bef49ac4fc7f58ad5da2ee43b2c11bc8c853c9b90ecdbc680"
+      }
+    ]
+  },
+  "cmudict": {
+    "name": "NLTK · cmudict",
+    "license": "CMU unrestricted use notice",
+    "reference": "https://github.com/nltk/nltk_data/blob/gh-pages/packages/corpora/cmudict.xml",
+    "filename": "cmudict.zip",
+    "downloads": [
+      {
+        "url": "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/cmudict.zip",
+        "sha256": "d07cca47fd72ad32ea9d8ad1219f85301eeaf4568f8b6b73747506a71fb5afd6"
+      }
+    ]
+  },
+  "whisper": {
+    "name": "faster-whisper · small",
+    "license": "MIT",
+    "reference": "https://huggingface.co/Systran/faster-whisper-small",
+    "downloads": [
+      {
+        "filename": "config.json",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+        "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/config.json"
+      },
+      {
+        "filename": "model.bin",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/model.bin"
+      },
+      {
+        "filename": "tokenizer.json",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+        "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/tokenizer.json"
+      },
+      {
+        "filename": "vocabulary.txt",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+        "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/vocabulary.txt"
+      }
+    ]
+  }
+}

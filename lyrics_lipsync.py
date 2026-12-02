@@ -147,7 +147,7 @@ def input_file(parser, name):
     parser.add_argument(name, required=True, type=Path)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="stage", required=True)
     prep = subs.add_parser("prepare", help="Convert text/LRC/enhanced LRC/YRC or JSON to editable pronunciations")
@@ -181,9 +181,11 @@ def main():
     configure_curves(subs)
     configure_stages(subs)
     configure_run(subs)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     args.run(args)
 
 
 if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     main()

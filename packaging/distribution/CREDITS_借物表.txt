@@ -1,0 +1,41 @@
+LyricVMD · 许可证与借物表 / クレジット / Credits
+
+LyricVMD is MIT-licensed. See LICENSE.txt.
+Thanks / 特别感谢 / 特別感謝 @析析的盐.
+
+Hiragana-LipSync (MIT), by hatoghx. Reference for gating, sparse keys, VMD formatting.
+https://github.com/hatoghx/Hiragana-LipSync
+MMD-Mouth-BlenderScript, by MARK42IRPC. Design reference for timing/envelope ideas.
+https://github.com/MARK42IRPC/MMD-Mouth-BlenderScript
+SOFA (MIT code), by suco / qiuqiao and contributors.
+https://github.com/qiuqiao/SOFA
+Mandarin singing checkpoint terms and provenance are at its upstream release.
+https://github.com/qiuqiao/SOFA/releases/tag/v1.0.1
+SOFA akm_ja_v001 singing checkpoint, by ariikamusic. See its upstream release.
+https://github.com/ariikamusic/SOFA_Models/releases/tag/akm_ja_v001
+TorchAudio (BSD) and Meta MMS_FA (checkpoint CC BY-NC 4.0).
+https://docs.pytorch.org/audio/2.5.0/generated/torchaudio.pipelines.MMS_FA.html
+Demucs / htdemucs (MIT), by Meta Research and contributors.
+https://github.com/facebookresearch/demucs
+pypinyin (MIT).
+https://github.com/mozillazg/python-pinyin
+PyOpenJTalk Plus (MIT) with Open JTalk (BSD) and dictionary notices.
+https://github.com/tsukumijima/pyopenjtalk-plus
+g2pk2 with MeCab / Korean dictionary. See the wheel notices in the runtime.
+https://pypi.org/project/g2pk2/
+CMU Pronouncing Dictionary, Carnegie Mellon University (unrestricted use with credit requested).
+https://github.com/nltk/nltk_data/blob/gh-pages/packages/corpora/cmudict.xml
+faster-whisper and Systran’s converted Whisper small (MIT).
+https://github.com/SYSTRAN/faster-whisper
+https://huggingface.co/Systran/faster-whisper-small
+
+CPython runtime (PSF) and dependency notices are in runtime and each distribution's
+dist-info directory. Microsoft Visual C++ 2022 runtime components are from the
+Visual Studio x64 redistributable files.
+https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+LyricVMD patches faster-whisper 1.2.1 to make PyAV optional. The desktop app
+passes a PCM waveform to Whisper. The archive ships without FFmpeg binaries.
+The separately downloaded FFmpeg command-line build includes its Gyan license.
+https://www.gyan.dev/ffmpeg/builds/
+
+No sample songs, PMX models, personal projects or large model checkpoints are included.

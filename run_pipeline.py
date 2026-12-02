@@ -1,6 +1,7 @@
 """Run and resume the file-based lyric alignment pipeline."""
 
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,8 +14,13 @@ ENTRY = Path(__file__).with_name("lyrics_lipsync.py")
 
 
 def execute(stage, *arguments):
-    command = [sys.executable, "-B", str(ENTRY), stage, *map(str,arguments)]
     print(f"[{stage}]", flush=True)
+    arguments = [stage, *map(str, arguments)]
+    if os.environ.get("LYRICVMD_FAST_EXPORT") == "1" and stage in STAGES[5:]:
+        from lyrics_lipsync import main
+        main(arguments)
+        return
+    command = [sys.executable, "-B", "-X", "utf8", str(ENTRY), *arguments]
     subprocess.run(command, check=True)
 
 
@@ -71,6 +77,8 @@ def run(args):
         primary = load_json(alignment).get("language", args.language)
         execute("evidence","--audio",vocals,"--output",evidence,"--language",primary,
                 "--device",args.device,"--threads",args.threads,*sofa)
+    elif index <= STAGES.index("evidence") and os.environ.get("LYRICVMD_OFFLINE"):
+        print("[evidence]\nSOFA phone evidence is unavailable for this backend.", flush=True)
     if index <= STAGES.index("events") and not args.events:
         extra = ["--evidence",evidence] if evidence.is_file() else []
         manual = args.keep_manual
@@ -90,9 +98,10 @@ def run(args):
         lead = [] if args.lead is None else ["--lead",args.lead]
         color = [] if args.color_strength is None else ["--color-strength",args.color_strength]
         deadband = [] if args.opening_deadband is None else ["--opening-deadband",args.opening_deadband]
-        glides = ["--diphthongs"] if args.diphthongs else []
+        glides = [] if args.diphthongs is None else ["--diphthongs" if args.diphthongs else "--no-diphthongs"]
+        strength = [] if args.strength is None else ["--strength", args.strength]
         execute("curves","--audio",vocals,"--events",events,"--model",args.model,
-                "--output",curves,"--preset",args.preset,*bounds,*lead,*color,*deadband,*glides)
+                "--output",curves,"--preset",args.preset,*bounds,*lead,*color,*deadband,*glides,*strength)
     if index <= STAGES.index("keys"):
         tolerance = [] if args.tolerance is None else ["--tolerance",args.tolerance]
         execute("keys","--curves",curves,"--output",keys,*tolerance)
@@ -111,7 +120,11 @@ def draft(args):
 
     model = WhisperModel(str(args.whisper_model.resolve(strict=True)), device=args.device,
                          compute_type="int8" if args.device == "cpu" else "float16", local_files_only=True)
-    segments, _ = model.transcribe(str(args.audio), language=args.whisper_language,
+    audio = str(args.audio)
+    if args.waveform:
+        from lyrics_lipsync import vocal_samples
+        audio, _ = vocal_samples(args.audio, 16000)
+    segments, _ = model.transcribe(audio, language=args.whisper_language,
                                    vad_filter=True, condition_on_previous_text=False)
     write_json(args.output, {"review_status":"unreviewed","language":args.language,
                "lines":[{"text":r.text.strip(),"start_sec":r.start,"end_sec":r.end}
@@ -137,7 +150,8 @@ def configure_run(subs):
     p.add_argument("--preset", choices=("simplified","detailed"), default="simplified")
     p.add_argument("--color-strength", type=float)
     p.add_argument("--opening-deadband", type=float)
-    p.add_argument("--diphthongs", action="store_true")
+    p.add_argument("--diphthongs", action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument("--strength", choices=("80","100","120"))
     p.add_argument("--tolerance", type=float)
     p.add_argument("--range", type=int, nargs=2)
     p.add_argument("--estimate-unwritten", action=argparse.BooleanOptionalAction, default=True)
@@ -148,5 +162,6 @@ def configure_run(subs):
         p.add_argument(f"--{name}", type=Path, required=True)
     p.add_argument("--language", required=True)
     p.add_argument("--whisper-language")
+    p.add_argument("--waveform", action="store_true", help="Decode a WAV with SoundFile before transcribing")
     p.add_argument("--device", default="cpu")
     p.set_defaults(run=draft)

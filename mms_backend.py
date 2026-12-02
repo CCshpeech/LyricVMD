@@ -1,6 +1,7 @@
 """Optional independent grapheme timing with TorchAudio 2.5.1 MMS_FA."""
 
 import numpy as np
+import os
 
 from sofa_backend import dictionary_key
 
@@ -14,7 +15,11 @@ class Mms:
 
         self.torch = torch
         bundle = torchaudio.pipelines.MMS_FA
-        self.model = bundle.get_model(with_star=False).to(device).eval()
+        model_dir = os.environ.get("LYRICVMD_MMS_DIR")
+        if not model_dir and os.environ.get("LYRICVMD_OFFLINE"):
+            raise ValueError("Mixed-language alignment requires a local MMS_FA model")
+        options = {"model_dir": model_dir, "weights_only": True} if model_dir else None
+        self.model = bundle.get_model(with_star=False, dl_kwargs=options).to(device).eval()
         self.tokenize = bundle.get_tokenizer()
         self.force = bundle.get_aligner()
         self.device = device

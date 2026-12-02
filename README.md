@@ -139,3 +139,22 @@ Invoke-WebRequest -UseBasicParsing `
 ## License
 
 [MIT](LICENSE)
+
+## Windows desktop
+
+Run the extracted portable distribution using `LyricVMD.exe`. The Models & Tools page
+can download verified upstream assets or use files already on the PC. See the
+three READMEs included with the distribution. The desktop server binds to
+`127.0.0.1` and uses a per-launch token. Audio and lyrics are processed locally.
+
+Build using `packaging/build_portable.ps1 -BuildPython <python.exe>` on Windows x64
+with Python 3.11 and Visual Studio C++ redistributable files. Use `-SeedSitePackages`
+to build from a matching offline CPU environment. The build directory defaults to
+`D:\MMDWork\LyricVMD-app-build` and accepts an override on a non-C: drive.
+`packaging/install_local.ps1` can deploy the built ZIP with a separate local model
+configuration and a Windows shortcut. `packaging/verify_portable.ps1` exercises a
+fresh extraction from a multilingual path with the dependency environment cleared.
+
+For automation, launch with `--no-browser --port <port>`. Read the URL and token
+from `cache/listen-<port>.json`. Send the token via `X-LyricVMD-Token` and use an
+authenticated `POST /api/shutdown` with an empty JSON object to stop the app.

@@ -1,6 +1,7 @@
 """File-to-file audio separation, sparse keying and VMD output."""
 
 import json
+import os
 from collections import Counter
 from pathlib import Path
 import subprocess
@@ -26,7 +27,9 @@ def separate(args):
     manifest = work / "separation.json"
     if stem.exists() or manifest.exists():
         raise FileExistsError(f"Separation output already exists: {work}")
-    subprocess.run([sys.executable, "-B", "-m", "demucs", "-n", "htdemucs", "-d", args.device,
+    local = os.environ.get("LYRICVMD_DEMUCS_DIR")
+    repo = ["--repo", local] if local else []
+    subprocess.run([sys.executable, "-B", "-m", "demucs", *repo, "-n", "htdemucs", "-d", args.device,
                     "--float32", "--two-stems", "vocals", "-o", str(work), str(source)], check=True)
     result = sf.info(stem)
     reference_frames = round(original.duration * result.samplerate)

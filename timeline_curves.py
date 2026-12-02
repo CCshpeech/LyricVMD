@@ -1,5 +1,6 @@
 """Evaluate editable mouth events at the model's motion frame rate."""
 
+import argparse
 import json
 import math
 from pathlib import Path
@@ -49,11 +50,18 @@ def active_events(document):
     return enabled
 
 
-def sample_poses(event, model, poses, holds, lo, hi, vowel_frame, fps):
+def hold_pose(event, model, poses, holds):
+    if event.get("nasal_hold") and "color_family" not in event and model.get("nasal_channel"):
+        return poses["nasal"]
+    return holds[event.get("color_family", event["hold"])]
+
+
+def sample_poses(event, model, poses, holds, lo, hi, vowel_frame, fps, diphthongs=True):
     elapsed = np.arange(hi - lo) / fps
     length = (hi - lo) / fps
-    target = poses["nasal"] if event.get("nasal_hold") and model.get("nasal_channel") else holds[event["hold"]]
-    if event.get("nasal_hold") and not model.get("nasal_channel"):
+    nasal_hold = event.get("nasal_hold") and "color_family" not in event
+    target = hold_pose(event, model, poses, holds)
+    if nasal_hold and not model.get("nasal_channel"):
         target = target * model["nasal_end_amplitude"]
     delay = (vowel_frame - lo) / fps
     start_shape = event.get("entry") or event.get("onset_pose")
@@ -68,7 +76,7 @@ def sample_poses(event, model, poses, holds, lo, hi, vowel_frame, fps):
         if event.get("entry") and event.get("onset_pose") and delay >= 1/fps:
             onset = (1 - smoothstep(elapsed / delay))[:, None] * .72
             vectors = (1 - onset) * vectors + onset * poses[event["onset_pose"]]
-    exit_shapes = [poses[name] for name in event.get("exit", [])]
+    exit_shapes = [poses[name] for name in event.get("exit", [])] if diphthongs else []
     nasal = event.get("nasal", False)
     if nasal:
         exit_shapes.append(poses["nasal"] if model.get("nasal_channel")
@@ -152,7 +160,7 @@ def coverage(activity, masks, weights, zone):
 
 
 def evaluate_timeline(document, language, model, samples, rate, first, last, strength, lead,
-                      reference=None, fit_range=None):
+                      reference=None, fit_range=None, diphthongs=True):
     if document["schema_version"] != 1 or document["language"] != language["language"]:
         raise ValueError("Timeline version or language does not match the selected rules")
     fps, count = document["fps"], document["last_frame"] + 1
@@ -185,7 +193,7 @@ def evaluate_timeline(document, language, model, samples, rate, first, last, str
             continue
         v0 = round((event["start_sec"] + event.get("vowel_delay_sec", 0)) * fps)
         vowel_frame = max(lo, min(hi-1, v0))
-        values, stable = sample_poses(event, model, poses, holds, lo, hi, vowel_frame, fps)
+        values, stable = sample_poses(event, model, poses, holds, lo, hi, vowel_frame, fps, diphthongs)
         length = hi - lo
         prev_hi = ranges[i-1][1] if i else -100
         next_lo = ranges[i+1][0] if i+1 < len(ranges) else count + 100
@@ -218,7 +226,7 @@ def evaluate_timeline(document, language, model, samples, rate, first, last, str
         if follows and prev_hi < lo:
             alpha = smoothstep(np.arange(1, lo-prev_hi+1) / (lo-prev_hi+1))[:, None]
             curve[prev_hi:lo] = (1 - alpha)*curve[prev_hi-1] + alpha*curve[lo]
-        safe_pose = poses["nasal"] if event.get("nasal_hold") and model.get("nasal_channel") else holds[event["hold"]]
+        safe_pose = hold_pose(event, model, poses, holds)
         family = names[int(np.argmax(safe_pose))] if np.any(safe_pose) else None
         evaluation[event["id"]] = {"id":event["id"], "text":event.get("text"), "pinyin":event.get("pinyin"),
                                    "line_id":event.get("line_id"), "source":event["source"],
@@ -334,11 +342,11 @@ def curves(args):
         color = model["simplified"]["color_strength"] if args.color_strength is None else args.color_strength
         names, curve, level, old_level, qa, energy_reference = evaluate_simplified(
             timeline, model, samples, rate, first, last, strength, lead, color,
-            args.diphthongs, reference, args.opening_fit_range, args.opening_deadband)
+            bool(args.diphthongs), reference, args.opening_fit_range, args.opening_deadband)
     else:
         names, curve, level, old_level, qa = evaluate_timeline(
             timeline, language, model, samples, rate, first, last, strength, lead,
-            reference, args.opening_fit_range)
+            reference, args.opening_fit_range, args.diphthongs is not False)
         qa["preset"] = "detailed"
     if energy_reference is not None:
         qa_reference["vocal_energy"] = energy_reference
@@ -381,7 +389,8 @@ def configure_curves(subs):
     parser.add_argument("--preset", choices=("simplified","detailed"), default="simplified")
     parser.add_argument("--color-strength", type=float, help="Simplified vowel tint, 0 to 1")
     parser.add_argument("--opening-deadband", type=float, help="Hold-plateau deadband while open (0 to 0.5)")
-    parser.add_argument("--diphthongs", action="store_true", help="Enable optional simplified tail glides")
+    parser.add_argument("--diphthongs", action=argparse.BooleanOptionalAction, default=None,
+                        help="Control vowel tail glides for the selected preset")
     parser.add_argument("--range", type=int, nargs=2, metavar=("FIRST", "LAST"))
     parser.add_argument("--reference-vmd", type=Path)
     parser.add_argument("--comparison-vmd", type=Path, action="append")

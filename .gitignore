@@ -10,7 +10,14 @@ venv/
 *.flac
 *.mp4
 *.png
+!app/assets/lyricvmd.png
 *.vmd
+*.exe
+*.zip
+/config.json
+/cache/
+/models/
+/runtime/
 work/
 output/
 .DS_Store

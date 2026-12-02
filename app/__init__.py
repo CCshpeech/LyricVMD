@@ -1,0 +1,1 @@
+"""LyricVMD desktop application."""
